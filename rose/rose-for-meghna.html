@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A Rose for Meghna</title>
+<meta name="claude:search" content="A 3D rose built from thousands of tiny words saying ‘I love you’ in 43 languages. The words fly in, form a bud, and bloom; drag to turn it and pinch or scroll to zoom. Dark romantic look with glowing pink and red text. Similar to the Rose of 117 Languages Three.js demo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#0b0509;overflow:hidden;color:#ffd9e2;font-family:Georgia,"Times New Roman",serif;touch-action:none;-webkit-user-select:none;user-select:none}
+body{background:radial-gradient(ellipse at 50% 45%,#2a0b18 0%,#0b0509 70%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ui{position:fixed;left:0;right:0;text-align:center;pointer-events:none;padding:0 20px;box-sizing:border-box}
+#top{top:calc(env(safe-area-inset-top,0px) + 18px)}
+#top h1{margin:0;font-weight:400;font-size:28px;letter-spacing:.12em;color:#ff8fab;text-shadow:0 0 18px #ff2e63aa}
+#top p{margin:4px 0 0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.6}
+#bot{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}
+#lang{min-height:44px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+#lang b{display:block;font-size:20px;letter-spacing:.02em;text-transform:none;font-weight:400;color:#fff;margin-top:2px}
+#cap{font-style:italic;font-size:16px;line-height:1.4;margin:8px auto 10px;max-width:420px;opacity:0;transition:opacity 2s;color:#ffc2d1}
+#cap.on{opacity:1}
+#cap .so{display:block;margin-top:10px;font-size:20px;font-style:normal;color:#ff8fab;text-shadow:0 0 14px #ff2e63aa}
+#hint{font-size:11px;opacity:.4;letter-spacing:.08em;margin-top:4px}
+button{pointer-events:auto;background:#ff2e6322;color:#ffd9e2;border:1px solid #ff8fab88;border-radius:20px;padding:8px 18px;font:inherit;font-size:13px;letter-spacing:.1em;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui" id="top"><h1>For Meghna</h1><p id="count">&nbsp;</p></div>
+<div class="ui" id="bot">
+  <div id="lang"></div>
+  <div id="cap">Every language has a way to say it.<br>Mine always means you.<br><span class="so">I love you so much, babe ♥</span></div>
+  <button id="replay">Replay ♥</button>
+  <div id="hint">drag to turn · pinch or scroll to zoom</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const L=[["English","I love you"],["Malayalam","ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],["Tamil","நான் உன்னை காதலிக்கிறேன்"],["Hindi","मैं तुमसे प्यार करता हूँ"],["Telugu","నేను నిన్ను ప్రేమిస్తున్నాను"],["Kannada","ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],["Bengali","আমি তোমাকে ভালোবাসি"],["Marathi","मी तुझ्यावर प्रेम करतो"],["Gujarati","હું તને પ્રેમ કરું છું"],["Punjabi","ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"],["Urdu","میں تم سے محبت کرتا ہوں"],["Nepali","म तिमीलाई माया गर्छु"],["Sinhala","මම ඔබට ආදරෙයි"],["Korean","사랑해"],["Japanese","愛してる"],["Chinese","我爱你"],["Arabic","أحبك"],["Persian","دوستت دارم"],["Hebrew","אני אוהב אותך"],["Turkish","Seni seviyorum"],["Greek","Σ’ αγαπώ"],["Russian","Я люблю тебя"],["Ukrainian","Я тебе кохаю"],["Polish","Kocham cię"],["Czech","Miluji tě"],["French","Je t’aime"],["Spanish","Te quiero"],["Italian","Ti amo"],["Portuguese","Eu te amo"],["German","Ich liebe dich"],["Dutch","Ik hou van jou"],["Swedish","Jag älskar dig"],["Finnish","Minä rakastan sinua"],["Irish","Tá grá agam duit"],["Welsh","Dw i’n dy garu di"],["Latin","Te amo"],["Swahili","Nakupenda"],["Indonesian","Aku cinta kamu"],["Filipino","Mahal kita"],["Vietnamese","Anh yêu em"],["Thai","ฉันรักเธอ"],["Hawaiian","Aloha wau iā ʻoe"]];
+const COLS=4,ROWS=16,CW=256,CH=64;
+const cv=document.createElement('canvas');cv.width=COLS*CW;cv.height=ROWS*CH;
+const g=cv.getContext('2d');g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
+const FF='"Noto Sans","Noto Sans Malayalam","Noto Sans Tamil",system-ui,sans-serif';
+L.forEach(([n,t],i)=>{const c=i%COLS,r=(i/COLS)|0;let fs=40;g.font='600 '+fs+'px '+FF;const w=g.measureText(t).width;if(w>CW-16){fs*=(CW-16)/w;g.font='600 '+fs+'px '+FF}g.fillText(t,c*CW+CW/2,r*CH+CH/2)});
+const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;
+
+const R=Math.random,S=1.5,PI=Math.PI;
+const A={pos:[],bud:[],start:[],col:[],cell:[],del:[],bd:[],size:[]};
+function add(bud,bloom,col,bd,size){
+  const a=R()*PI*2,b=Math.acos(2*R()-1),d=7+R()*7;
+  A.start.push(d*Math.sin(b)*Math.cos(a),d*Math.sin(b)*Math.sin(a),d*Math.cos(b));
+  A.bud.push(...bud);A.pos.push(...bloom);A.col.push(...col);
+  A.cell.push((R()*L.length)|0);A.del.push(R());A.bd.push(bd);A.size.push(size);
+}
+// petals (parametric rose)
+const NP=7600;
+for(let i=0;i<NP;i++){
+  const th=-20*PI/9+R()*(15*PI+20*PI/9),x=R();
+  const phi=PI/2*Math.exp(-th/(8*PI));
+  const m=(3.6*th)%(2*PI),h=1-0.5*Math.pow(1.25*Math.pow(1-m/PI,2)-0.25,2);
+  const y=1.95653*x*x*Math.pow(1.27689*x-1,2)*Math.sin(phi);
+  const r=h*(x*Math.sin(phi)+y*Math.cos(phi)),X=r*Math.sin(th),Y=r*Math.cos(th),Z=h*(x*Math.cos(phi)-y*Math.sin(phi));
+  const t=(th+7)/54,k=Math.min(1,x*0.6+t*0.45),j=0.9+R()*0.3;
+  add([X*0.34*S,Z*S,Y*0.34*S],[X*S,Z*S,Y*S],[(0.85+0.15*k)*j,(0.08+0.4*k)*j,(0.2+0.4*k)*j],Math.min(1,(1-t)*1.1),0.23);
+}
+// stem
+const sp=t=>[0.16*Math.sin(t*3),-0.55-2.8*t,0.1*Math.sin(t*2)];
+for(let i=0;i<750;i++){
+  const t=R(),c=sp(t),a=R()*PI*2,rr=0.05*(1-0.3*t),p=[c[0]+Math.cos(a)*rr,c[1],c[2]+Math.sin(a)*rr];
+  const j=0.8+R()*0.4;add(p,p,[0.15*j,0.75*j,0.3*j],0,0.17);
+}
+// leaves
+[[0.35,1],[0.6,-1]].forEach(([t0,dir])=>{
+  const b=sp(t0);
+  for(let i=0;i<420;i++){
+    const u=R(),v=R()*2-1,w=0.24*Math.pow(Math.sin(PI*u),0.8);
+    const p=[b[0]+dir*u*1.05+0,b[1]+u*0.45-u*u*0.6+v*w*0.25,b[2]+v*w];
+    const j=0.8+R()*0.4;add(b,p,[0.12*j,(0.55+0.3*u)*j,0.25*j],0.35,0.16);
+  }
+});
+const N=A.cell.length;
+const geo=new THREE.BufferGeometry();
+const F=(n,a,s)=>geo.setAttribute(n,new THREE.BufferAttribute(new Float32Array(a),s));
+F('position',A.pos,3);F('aBud',A.bud,3);F('aStart',A.start,3);F('aCol',A.col,3);F('aCell',A.cell,1);F('aDel',A.del,1);F('aBd',A.bd,1);F('aSize',A.size,1);
+const mat=new THREE.ShaderMaterial({
+  uniforms:{uA:{value:0},uB:{value:0},uPix:{value:300},uT:{value:0},map:{value:tex}},
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute vec3 aBud,aStart,aCol;attribute float aCell,aDel,aBd,aSize;
+    uniform float uA,uB,uPix,uT;varying vec3 vC;varying float vCell,vF;
+    float e(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
+    void main(){
+      float a=e((uA-aDel*.55)/.45),b=e((uB-aBd*.5)/.5);
+      vec3 p=mix(aStart,aBud,a);p=mix(p,position,b);
+      p+=.012*vec3(sin(uT*1.3+aDel*40.),cos(uT*1.1+aDel*30.),sin(uT*.9+aDel*20.))*a;
+      vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+      gl_PointSize=aSize*uPix/-mv.z;vC=aCol;vCell=aCell;vF=.25+.75*a;
+    }`,
+  fragmentShader:`
+    uniform sampler2D map;varying vec3 vC;varying float vCell,vF;
+    void main(){
+      vec2 pc=gl_PointCoord;float yy=(pc.y-.375)/.25;if(yy<0.||yy>1.)discard;
+      float c=mod(vCell,${COLS}.),r=floor(vCell/${COLS}.);
+      float al=texture2D(map,vec2((c+pc.x)/${COLS}.,1.-(r+yy)/${ROWS}.)).a;
+      if(al<.04)discard;gl_FragColor=vec4(vC*al*vF*1.15,al);
+    }`
+});
+const pts=new THREE.Points(geo,mat);pts.frustumCulled=false;
+const scene=new THREE.Scene(),grp=new THREE.Group();grp.add(pts);scene.add(grp);
+const cam=new THREE.PerspectiveCamera(45,1,0.1,100);
+const ren=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio||1,2));
+let base=7,zoom=1,ry=0,rx=0.12,vy=0.12,drag=false;
+function resize(){
+  const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;
+  base=Math.max(7.5,4.3/(2*Math.tan(PI/8)*cam.aspect));cam.updateProjectionMatrix();
+  mat.uniforms.uPix.value=h*ren.getPixelRatio()/(2*Math.tan(PI/8));
+}
+addEventListener('resize',resize);resize();
+
+// interaction
+const ptr=new Map();let pd=0;
+const cvEl=ren.domElement;
+cvEl.addEventListener('pointerdown',e=>{cvEl.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);drag=true;if(ptr.size==2){const[a,b]=[...ptr.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+cvEl.addEventListener('pointermove',e=>{
+  if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId);
+  if(ptr.size==1){ry+=(e.clientX-o[0])*0.008;rx=Math.max(-0.6,Math.min(0.9,rx+(e.clientY-o[1])*0.005))}
+  ptr.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zoom=Math.max(.25,Math.min(1.3,zoom*pd/d));pd=d}
+});
+const up=e=>{ptr.delete(e.pointerId);pd=0;if(!ptr.size)drag=false};
+cvEl.addEventListener('pointerup',up);cvEl.addEventListener('pointercancel',up);
+cvEl.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.25,Math.min(1.3,zoom*(1+e.deltaY*0.001)))},{passive:false});
+
+// timeline
+const $=id=>document.getElementById(id);
+$('count').textContent=N.toLocaleString('en-US')+' little words · '+L.length+' languages';
+let t0=performance.now()/1000,lastLang=-1;
+$('replay').onclick=()=>{t0=performance.now()/1000;lastLang=-1;$('cap').classList.remove('on')};
+const cl=(x)=>Math.max(0,Math.min(1,x));
+const ease=x=>1-Math.pow(1-cl(x),3);
+function frame(){
+  const t=performance.now()/1000-t0;
+  mat.uniforms.uA.value=cl(t/3.4);mat.uniforms.uB.value=ease((t-3.4)/5);mat.uniforms.uT.value=t;
+  const li=Math.floor(t/1.5)%L.length;
+  if(li!==lastLang){lastLang=li;$('lang').innerHTML=L[li][0]+'<b></b>';$('lang').lastChild.textContent=L[li][1]}
+  if(t>9)$('cap').classList.add('on');
+  if(!drag)ry+=vy*0.016;
+  grp.rotation.y=ry;grp.rotation.x=rx;
+  const intro=1+0.35*(1-ease(t/9));
+  const d=base*zoom*intro;
+  cam.position.set(0,-0.9+d*0.1,d);cam.lookAt(0,-0.9,0);
+  ren.render(scene,cam);requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
